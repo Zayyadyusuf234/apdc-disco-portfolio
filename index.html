@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>APDC DisCo — Liquidity & Revenue Risk Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --navy:#0d1b2a;--navy2:#1a2d42;--navy3:#243650;
+  --blue:#2563eb;--blue2:#3b82f6;
+  --teal:#0f766e;--teal2:#14b8a6;
+  --red:#ef4444;--orange:#f97316;--amber:#f59e0b;--green:#10b981;
+  --purp:#7c3aed;
+  --white:#f0f4f8;--muted:#94a3b8;--border:rgba(148,163,184,0.12);
+  --card:rgba(26,45,66,0.75);
+  --mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--navy);color:var(--white);font-family:var(--sans);font-size:14px;line-height:1.6;
+  background-image:
+    radial-gradient(ellipse 70% 50% at 10% -10%,rgba(37,99,235,0.13) 0%,transparent 60%),
+    radial-gradient(ellipse 55% 35% at 90% 110%,rgba(15,118,110,0.09) 0%,transparent 50%);}
+
+/* ── TOP BAR ── */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:13px 28px;
+  border-bottom:1px solid var(--border);background:rgba(13,27,42,0.92);
+  backdrop-filter:blur(12px);position:sticky;top:0;z-index:100;}
+.logo{font-family:var(--mono);font-size:13px;font-weight:600;letter-spacing:.08em;}
+.logo span{color:var(--teal2);}
+.tags{display:flex;gap:8px;}
+.tag{font-family:var(--mono);font-size:10px;padding:3px 9px;border:1px solid var(--border);
+  border-radius:3px;color:var(--muted);letter-spacing:.05em;}
+.nav-tabs{display:flex;gap:4px;}
+.nav-tab{font-family:var(--mono);font-size:11px;padding:6px 14px;border:1px solid transparent;
+  border-radius:4px;color:var(--muted);cursor:pointer;letter-spacing:.04em;transition:all .2s;}
+.nav-tab:hover{color:var(--white);border-color:var(--border);}
+.nav-tab.active{color:var(--white);background:var(--navy3);border-color:var(--teal);}
+
+/* ── HERO ── */
+.hero{padding:22px 28px 16px;border-bottom:1px solid var(--border);}
+.hero-eyebrow{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px;}
+.hero-title{font-size:20px;font-weight:600;}
+.hero-sub{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:3px;}
+
+/* ── KPI STRIP ── */
+.kpi-strip{display:grid;grid-template-columns:repeat(8,1fr);gap:1px;
+  background:var(--border);border-bottom:1px solid var(--border);}
+.kpi{background:var(--navy);padding:13px 15px;position:relative;transition:background .2s;}
+.kpi:hover{background:var(--navy2);}
+.kpi-bar{position:absolute;bottom:0;left:0;height:2px;}
+.kpi-label{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.06em;
+  text-transform:uppercase;margin-bottom:5px;}
+.kpi-value{font-family:var(--mono);font-size:17px;font-weight:600;line-height:1;}
+.kpi-sub{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:3px;}
+
+/* ── MAIN GRID ── */
+.main{padding:18px 28px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:13px;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:17px;
+  backdrop-filter:blur(8px);animation:fadeUp .5s ease both;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.card:nth-child(2){animation-delay:.04s}.card:nth-child(3){animation-delay:.08s}
+.card:nth-child(4){animation-delay:.12s}.card:nth-child(5){animation-delay:.16s}
+.card:nth-child(6){animation-delay:.20s}
+.card.span2{grid-column:span 2;}.card.span3{grid-column:span 3;}
+.card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:13px;}
+.card-title{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--muted);
+  letter-spacing:.09em;text-transform:uppercase;}
+.badge{font-family:var(--mono);font-size:10px;padding:3px 8px;border-radius:3px;}
+.badge-teal{background:rgba(15,118,110,.2);color:#5eead4;border:1px solid rgba(15,118,110,.3);}
+.badge-red{background:rgba(239,68,68,.18);color:#fca5a5;border:1px solid rgba(239,68,68,.3);}
+.badge-green{background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.3);}
+.badge-blue{background:rgba(37,99,235,.18);color:#93c5fd;border:1px solid rgba(37,99,235,.3);}
+.badge-amber{background:rgba(245,158,11,.15);color:#fcd34d;border:1px solid rgba(245,158,11,.3);}
+.badge-orange{background:rgba(249,115,22,.18);color:#fdba74;border:1px solid rgba(249,115,22,.3);}
+
+/* ── TABLES ── */
+.risk-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px;}
+.risk-table th{text-align:left;color:var(--muted);font-size:10px;font-weight:500;
+  letter-spacing:.06em;text-transform:uppercase;padding:6px 8px;border-bottom:1px solid var(--border);}
+.risk-table td{padding:8px;border-bottom:1px solid rgba(148,163,184,.06);}
+.risk-table tr:last-child td{border-bottom:none;}
+.risk-table tr:hover td{background:rgba(255,255,255,.03);}
+.pill{display:inline-block;padding:2px 7px;border-radius:3px;font-size:10px;font-weight:600;}
+.pill-good{background:rgba(16,185,129,.2);color:#6ee7b7;}
+.pill-warn{background:rgba(245,158,11,.18);color:#fcd34d;}
+.pill-bad{background:rgba(239,68,68,.2);color:#fca5a5;}
+.pill-info{background:rgba(37,99,235,.18);color:#93c5fd;}
+
+/* ── PAGES ── */
+.page{display:none;}.page.active{display:block;}
+
+/* ── STRESS PAGE ── */
+.stress-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;
+  padding:18px 28px 0;}
+.sc-card{background:var(--card);border:1px solid var(--border);border-radius:8px;
+  padding:15px;animation:fadeUp .4s ease both;}
+.sc-name{font-family:var(--mono);font-size:11px;font-weight:600;margin-bottom:4px;}
+.sc-desc{font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:10px;}
+.sc-val{font-family:var(--mono);font-size:20px;font-weight:700;line-height:1;}
+.sc-label{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:3px;}
+.sc-badge{display:inline-block;font-family:var(--mono);font-size:10px;font-weight:700;
+  padding:3px 10px;border-radius:3px;margin-top:8px;letter-spacing:.05em;}
+
+/* ── NERC PAGE ── */
+.nerc-grid{padding:18px 28px;display:grid;grid-template-columns:1fr 2fr;gap:13px;}
+.score-ring{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:20px;text-align:center;}
+.score-val{font-family:var(--mono);font-size:52px;font-weight:700;line-height:1;}
+.score-label{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:6px;}
+.score-band{font-family:var(--mono);font-size:12px;font-weight:600;margin-top:8px;
+  padding:4px 14px;border-radius:4px;}
+.kpi-tbl{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px;}
+.kpi-tbl th{text-align:left;color:var(--muted);font-size:10px;font-weight:500;
+  letter-spacing:.06em;text-transform:uppercase;padding:6px 10px;
+  border-bottom:1px solid var(--border);}
+.kpi-tbl td{padding:9px 10px;border-bottom:1px solid rgba(148,163,184,.06);}
+.kpi-tbl tr:hover td{background:rgba(255,255,255,.025);}
+.kpi-bar-cell{width:80px;}
+.kpi-bar-wrap{height:6px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;}
+.kpi-bar-fill{height:100%;border-radius:3px;}
+
+/* ── FOOTER ── */
+.dash-footer{margin:0 28px 28px;padding:13px 18px;background:var(--card);
+  border:1px solid var(--border);border-radius:8px;
+  display:flex;justify-content:space-between;align-items:center;
+  font-family:var(--mono);font-size:11px;color:var(--muted);}
+.dash-footer a{color:var(--teal2);text-decoration:none;}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div style="display:flex;align-items:center;gap:14px;">
+    <div class="logo">APDC <span>//</span> RISK</div>
+    <div class="tags">
+      <div class="tag">NORTH DISCO</div>
+      <div class="tag">ABJ · KD · KN</div>
+      <div class="tag">NERC · NBET</div>
+    </div>
+  </div>
+  <div class="nav-tabs">
+    <div class="nav-tab active" onclick="showPage('liquidity')">Liquidity</div>
+    <div class="nav-tab" onclick="showPage('revenue')">Revenue Risk</div>
+    <div class="nav-tab" onclick="showPage('stress')">Stress Scenarios</div>
+    <div class="nav-tab" onclick="showPage('nerc')">NERC Compliance</div>
+  </div>
+</div>
+
+<!-- ═══════════════════ PAGE: LIQUIDITY ═══════════════════════════════════ -->
+<div id="page-liquidity" class="page active">
+  <div class="hero">
+    <div class="hero-eyebrow">Arewa Power Distribution Company (APDC) — FCT · Kaduna · Kano</div>
+    <div class="hero-title">Liquidity & Revenue Risk Dashboard</div>
+    <div class="hero-sub">24-month analysis · Jan 2023–Dec 2024 · ₦Bn unless stated · NERC Service Compact framework</div>
+  </div>
+
+  <div class="kpi-strip">
+    <div class="kpi" id="kpi-cash">
+      <div class="kpi-bar" style="width:55%;background:var(--amber)"></div>
+      <div class="kpi-label">Cash Balance</div>
+      <div class="kpi-value" id="kpi-cash-val" style="color:#fcd34d">—</div>
+      <div class="kpi-sub">₦Bn · Dec 2024</div>
+    </div>
+    <div class="kpi" id="kpi-cr">
+      <div class="kpi-bar" style="width:45%;background:var(--red)"></div>
+      <div class="kpi-label">Current Ratio</div>
+      <div class="kpi-value" id="kpi-cr-val" style="color:#fca5a5">—</div>
+      <div class="kpi-sub" id="kpi-cr-sub">vs 1.20x target</div>
+    </div>
+    <div class="kpi" id="kpi-coll">
+      <div class="kpi-bar" style="width:72%;background:var(--orange)"></div>
+      <div class="kpi-label">Collection Rate</div>
+      <div class="kpi-value" id="kpi-coll-val" style="color:#fdba74">—</div>
+      <div class="kpi-sub">vs 80% NERC target</div>
+    </div>
+    <div class="kpi" id="kpi-atc">
+      <div class="kpi-bar" style="width:80%;background:var(--red)"></div>
+      <div class="kpi-label">AT&C Loss</div>
+      <div class="kpi-value" id="kpi-atc-val" style="color:#fca5a5">—</div>
+      <div class="kpi-sub">vs 30% NERC target</div>
+    </div>
+    <div class="kpi" id="kpi-nbet">
+      <div class="kpi-bar" style="width:85%;background:var(--red)"></div>
+      <div class="kpi-label">NBET Payables</div>
+      <div class="kpi-value" id="kpi-nbet-val" style="color:#fca5a5">—</div>
+      <div class="kpi-sub">₦Bn · Dec 2024</div>
+    </div>
+    <div class="kpi" id="kpi-gap">
+      <div class="kpi-bar" style="width:65%;background:var(--orange)"></div>
+      <div class="kpi-label">Revenue Gap</div>
+      <div class="kpi-value" id="kpi-gap-val" style="color:#fdba74">—</div>
+      <div class="kpi-sub">₦Bn · 24mo total</div>
+    </div>
+    <div class="kpi" id="kpi-fx">
+      <div class="kpi-bar" style="width:90%;background:var(--red)"></div>
+      <div class="kpi-label">FX Rate</div>
+      <div class="kpi-value" id="kpi-fx-val" style="color:#fca5a5">—</div>
+      <div class="kpi-sub">₦/USD · Dec 2024</div>
+    </div>
+    <div class="kpi" id="kpi-nerc">
+      <div class="kpi-bar" style="width:48%;background:var(--amber)"></div>
+      <div class="kpi-label">NERC Score</div>
+      <div class="kpi-value" id="kpi-nerc-val" style="color:#fcd34d">—</div>
+      <div class="kpi-sub">/100 · AMBER band</div>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- Cash balance trend -->
+    <div class="card span2">
+      <div class="card-header">
+        <div class="card-title">Cash Balance & Net Operating Cash Flow (₦Bn)</div>
+        <div class="badge badge-amber">24 MONTHS</div>
+      </div>
+      <canvas id="cashChart" height="175"></canvas>
+    </div>
+
+    <!-- Liquidity ratios -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Current Ratio vs Target</div>
+        <div class="badge badge-red">1.20x TARGET</div>
+      </div>
+      <canvas id="crChart" height="175"></canvas>
+    </div>
+
+    <!-- NBET payables -->
+    <div class="card span2">
+      <div class="card-header">
+        <div class="card-title">NBET Cost vs Payments vs Payables Balance (₦Bn)</div>
+        <div class="badge badge-red">STRUCTURAL UNDERPAYMENT</div>
+      </div>
+      <canvas id="nbetChart" height="175"></canvas>
+    </div>
+
+    <!-- Days payable -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Days Payable to NBET</div>
+        <div class="badge badge-orange">180-DAY TRIGGER</div>
+      </div>
+      <canvas id="dpoChart" height="175"></canvas>
+    </div>
+
+    <!-- FCF waterfall -->
+    <div class="card span3">
+      <div class="card-header">
+        <div class="card-title">Monthly Free Cash Flow Decomposition (₦Bn) — Collections vs Outflows</div>
+        <div class="badge badge-blue">CASH WATERFALL</div>
+      </div>
+      <canvas id="fcfChart" height="120"></canvas>
+    </div>
+
+  </div>
+
+  <div class="dash-footer">
+    <div>Prepared by <a href="https://circularenergies.africa" target="_blank">CircularEnergies Advisory</a> · Yusuf Zayyad Aliyu, Principal Advisor · Abuja, Nigeria</div>
+    <div>Data: APDC operational model · NERC Service Compact · Jan 2023–Dec 2024</div>
+  </div>
+</div>
+
+<!-- ═══════════════════ PAGE: REVENUE RISK ════════════════════════════════ -->
+<div id="page-revenue" class="page">
+  <div class="hero">
+    <div class="hero-eyebrow">Revenue Risk Analysis</div>
+    <div class="hero-title">Billing · Collection Efficiency · AT&C Loss · Tariff</div>
+    <div class="hero-sub">Billed vs collected · Revenue gap trend · Units sent vs billed · FX pass-through</div>
+  </div>
+
+  <div class="main">
+    <!-- Billed vs collected -->
+    <div class="card span2">
+      <div class="card-header">
+        <div class="card-title">Billed Revenue vs Collections (₦Bn)</div>
+        <div class="badge badge-orange">REVENUE GAP</div>
+      </div>
+      <canvas id="billedChart" height="195"></canvas>
+    </div>
+
+    <!-- Collection rate -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Monthly Collection Rate (%)</div>
+        <div class="badge badge-red">80% NERC TARGET</div>
+      </div>
+      <canvas id="collRateChart" height="195"></canvas>
+    </div>
+
+    <!-- AT&C loss -->
+    <div class="card span2">
+      <div class="card-header">
+        <div class="card-title">AT&C Loss Rate — Monthly Trend (%)</div>
+        <div class="badge badge-red">30% NERC TARGET</div>
+      </div>
+      <canvas id="atcChart" height="175"></canvas>
+    </div>
+
+    <!-- Revenue gap table -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Revenue Gap by Half-Year (₦Bn)</div>
+        <div class="badge badge-amber">UNCOLLECTED</div>
+      </div>
+      <table class="risk-table" id="gapTable"></table>
+    </div>
+
+    <!-- Units analysis -->
+    <div class="card span2">
+      <div class="card-header">
+        <div class="card-title">Units Sent Out vs Units Billed (GWh) — AT&C Gap</div>
+        <div class="badge badge-teal">TECHNICAL + COMMERCIAL LOSS</div>
+      </div>
+      <canvas id="unitsChart" height="165"></canvas>
+    </div>
+
+    <!-- FX impact -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">FX Rate & NBET Cost Impact (₦/USD)</div>
+        <div class="badge badge-orange">FX PASS-THROUGH</div>
+      </div>
+      <canvas id="fxChart" height="165"></canvas>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════ PAGE: STRESS SCENARIOS ════════════════════════════ -->
+<div id="page-stress" class="page">
+  <div class="hero">
+    <div class="hero-eyebrow">Stress Testing Framework</div>
+    <div class="hero-title">5 Scenarios — Revenue · FX · NBET Cost · Combined</div>
+    <div class="hero-sub">Collection rate shock · NGN/USD depreciation · NBET cost increase · All combined</div>
+  </div>
+
+  <div class="stress-grid" id="stressCards"></div>
+
+  <div class="main" style="padding-top:14px;">
+    <div class="card span3">
+      <div class="card-header">
+        <div class="card-title">Collections by Scenario — Monthly (₦Bn)</div>
+        <div class="badge badge-red">COMBINED STRESS = WORST CASE</div>
+      </div>
+      <canvas id="stressCollChart" height="160"></canvas>
+    </div>
+
+    <div class="card span2">
+      <div class="card-header">
+        <div class="card-title">Current Ratio by Scenario — Monthly</div>
+        <div class="badge badge-amber">0.80x CRITICAL THRESHOLD</div>
+      </div>
+      <canvas id="stressCrChart" height="190"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Liquidity Flag Count by Scenario</div>
+        <div class="badge badge-red">CRITICAL MONTHS</div>
+      </div>
+      <canvas id="flagChart" height="190"></canvas>
+    </div>
+
+    <div class="card span3">
+      <div class="card-header">
+        <div class="card-title">Cash Balance by Scenario — Monthly (₦Bn)</div>
+        <div class="badge badge-teal">DEPLETION RISK</div>
+      </div>
+      <canvas id="stressCashChart" height="130"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ PAGE: NERC COMPLIANCE ════════════════════════════ -->
+<div id="page-nerc" class="page">
+  <div class="hero">
+    <div class="hero-eyebrow">NERC Service Compact Compliance</div>
+    <div class="hero-title">8 KPIs · AT&C · Collection · Payables · Liquidity</div>
+    <div class="hero-sub">2023 vs 2024 performance · NERC regulatory targets · Breach tracking</div>
+  </div>
+
+  <div class="nerc-grid">
+    <div class="card score-ring">
+      <canvas id="nercGauge" height="180" width="180"></canvas>
+      <div class="score-val" id="nercScoreVal" style="color:#fcd34d">—</div>
+      <div class="score-label">NERC Compliance Score</div>
+      <div class="score-band" id="nercBand">—</div>
+      <div style="margin-top:16px;display:flex;flex-direction:column;gap:6px;width:100%;">
+        <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--muted)">
+          <span>Collection breach months</span><span id="collBreachVal" style="color:#fca5a5;font-weight:600">—</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--muted)">
+          <span>AT&C breach months</span><span id="atcBreachVal" style="color:#fca5a5;font-weight:600">—</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--muted)">
+          <span>DPO breach months</span><span id="dpoBreachVal" style="color:#fca5a5;font-weight:600">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div class="card-header" style="padding:16px 18px 0;">
+        <div class="card-title">NERC Service Compact KPI Tracker — 2023 vs 2024</div>
+        <div class="badge badge-amber">8 KPIs</div>
+      </div>
+      <table class="kpi-tbl" id="nercKpiTable" style="margin-top:8px;">
+        <thead>
+          <tr>
+            <th>KPI</th><th>Target</th><th>2023 Actual</th><th>2024 Actual</th>
+            <th>Progress</th><th>2024 Status</th><th>Trend</th>
+          </tr>
+        </thead>
+        <tbody id="nercKpiBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="main" style="padding-top:0;">
+    <div class="card span2">
+      <div class="card-header">
+        <div class="card-title">AT&C Loss Trend vs NERC 30% Target (%)</div>
+        <div class="badge badge-red">NERC ENFORCEMENT RISK</div>
+      </div>
+      <canvas id="nercAtcChart" height="175"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Days Payable NBET vs 180-Day Trigger</div>
+        <div class="badge badge-orange">SANCTION THRESHOLD</div>
+      </div>
+      <canvas id="nercDpoChart" height="175"></canvas>
+    </div>
+
+    <div class="card span3">
+      <div class="card-header">
+        <div class="card-title">Collection Efficiency vs NERC 80% Target — Monthly 2023–2024</div>
+        <div class="badge badge-red">SHORTFALL HIGHLIGHTED</div>
+      </div>
+      <canvas id="nercCollChart" height="110"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// DATA GENERATION — mirrors the Python model
+// ═══════════════════════════════════════════════════════════════════════════
+function seededRng(seed){let s=seed;return()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};}
+const rng=seededRng(99);
+const gauss=(r,m=0,sd=1)=>{const u=r(),v=r();return m+sd*Math.sqrt(-2*Math.log(u+.001))*Math.cos(2*Math.PI*v);};
+
+const N=24;
+const months=['Jan-23','Feb-23','Mar-23','Apr-23','May-23','Jun-23',
+              'Jul-23','Aug-23','Sep-23','Oct-23','Nov-23','Dec-23',
+              'Jan-24','Feb-24','Mar-24','Apr-24','May-24','Jun-24',
+              'Jul-24','Aug-24','Sep-24','Oct-24','Nov-24','Dec-24'];
+
+const billedRev=[], collRates=[], atcLoss=[], unitsSent=[], nBetCost=[], fxRate=[];
+for(let i=0;i<N;i++){
+  const seasonal=1+0.12*Math.sin((i-2)*Math.PI/6);
+  billedRev.push(+(18.5*Math.pow(1.008,i)*seasonal*(1+gauss(rng,0,0.025))).toFixed(2));
+  const cr=Math.min(0.88,Math.max(0.58,0.72+(i>=12?-0.001*(i-12):0)+(([0,1,11].includes(i%12))?-0.03:0)+gauss(rng,0,0.02)));
+  collRates.push(+cr.toFixed(4));
+  atcLoss.push(+Math.min(0.55,Math.max(0.28,0.42-0.003*(i/6)+gauss(rng,0,0.01))).toFixed(4));
+  unitsSent.push(+(420*(1+0.08*Math.sin((i-3)*Math.PI/6))*(1+gauss(rng,0,0.03))).toFixed(1));
+  nBetCost.push(+(14.8*(1+0.015*Math.max(0,i-6))*(1+0.10*Math.sin((i-3)*Math.PI/6))*(1+gauss(rng,0,0.02))).toFixed(2));
+  fxRate.push(+Math.round(460*Math.pow(1.025,i/12)*(1+gauss(rng,0,0.015))));
+}
+const collections=months.map((_,i)=>+(billedRev[i]*collRates[i]).toFixed(2));
+const nBetPaid=months.map((_,i)=>+(nBetCost[i]*(0.55+rng()*0.20)).toFixed(2));
+const opex=months.map((_,i)=>+(4.2*Math.pow(1.03,i/12)*(1+gauss(rng,0,0.02))).toFixed(2));
+const capex=months.map((_,i)=>+(0.8+rng()*1.7).toFixed(2));
+const revenueGap=months.map((_,i)=>+(billedRev[i]-collections[i]).toFixed(2));
+const unitsBilled=months.map((_,i)=>+(unitsSent[i]*(1-atcLoss[i])).toFixed(1));
+const unitsLost=months.map((_,i)=>+(unitsSent[i]*atcLoss[i]).toFixed(1));
+
+// Rolling NBET payables
+const nBetPayables=[];
+let nBal=85;
+for(let i=0;i<N;i++){nBal=+Math.max(0,nBal+nBetCost[i]-nBetPaid[i]).toFixed(2);nBetPayables.push(nBal);}
+
+// Cash
+const cashClose=[], cashOpen=[];
+cashOpen[0]=12.5;
+for(let i=0;i<N;i++){
+  cashClose[i]=+Math.max(0,cashOpen[i]+collections[i]-nBetPaid[i]-opex[i]-capex[i]).toFixed(2);
+  if(i+1<N)cashOpen[i+1]=cashClose[i];
+}
+const currentLiab=months.map((_,i)=>+(nBetCost[i]*2.5).toFixed(2));
+const currentRatio=months.map((_,i)=>+(cashClose[i]/currentLiab[i]).toFixed(3));
+const daysPay=months.map((_,i)=>Math.round(nBetPayables[i]/(nBetCost[i]/30)));
+
+// Stress scenarios
+function buildStress(collShock,nBetShock){
+  const cr=[],ca=[];let sc=12.5;
+  for(let i=0;i<N;i++){
+    const sC=+(collRates[i]*(1+collShock)*billedRev[i]).toFixed(2);
+    const sN=+(nBetCost[i]*(1+nBetShock)).toFixed(2);
+    const sPd=+(sN*0.65).toFixed(2);
+    const sCC=+Math.max(0,sc+sC-sPd-opex[i]-capex[i]).toFixed(2);
+    const sCL=+(sN*2.5).toFixed(2);
+    cr.push(+(sCC/sCL).toFixed(3));
+    ca.push(sCC);
+    sc=sCC;
+  }
+  return{cr,ca,coll:months.map((_,i)=>+(collRates[i]*(1+collShock)*billedRev[i]).toFixed(2))};
+}
+const sBase=buildStress(0,0);
+const sA=buildStress(-0.15,0);
+const sB=buildStress(0,-0.10+0.30*0.5);  // FX shock raises NBET cost
+const sC=buildStress(0,0.20);
+const sD=buildStress(-0.15,0.20+0.30*0.5);
+
+// ═══════════════════════════════════════════════════════════════════════════
+// POPULATE KPI STRIP
+// ═══════════════════════════════════════════════════════════════════════════
+document.getElementById('kpi-cash-val').textContent=`₦${cashClose[23]}Bn`;
+document.getElementById('kpi-cr-val').textContent=`${currentRatio[23].toFixed(2)}x`;
+document.getElementById('kpi-coll-val').textContent=`${(collRates[23]*100).toFixed(1)}%`;
+document.getElementById('kpi-atc-val').textContent=`${(atcLoss[23]*100).toFixed(1)}%`;
+document.getElementById('kpi-nbet-val').textContent=`₦${nBetPayables[23]}Bn`;
+const totalGap=revenueGap.reduce((a,b)=>a+b,0);
+document.getElementById('kpi-gap-val').textContent=`₦${totalGap.toFixed(0)}Bn`;
+document.getElementById('kpi-fx-val').textContent=`₦${fxRate[23]}`;
+// NERC score
+const latestCR=collRates[23],latestATC=atcLoss[23],latestDPO=daysPay[23],latestLiq=currentRatio[23];
+const nercScore=(latestCR>=0.80?25:latestCR>=0.70?15:5)+(latestATC<=0.30?25:latestATC<=0.40?15:5)+(latestDPO<=90?25:latestDPO<=180?15:5)+(latestLiq>=1.20?25:latestLiq>=0.80?15:5);
+document.getElementById('kpi-nerc-val').textContent=`${nercScore}`;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CHART DEFAULTS
+// ═══════════════════════════════════════════════════════════════════════════
+Chart.defaults.color='#94a3b8';
+Chart.defaults.font.family="'IBM Plex Mono',monospace";
+Chart.defaults.font.size=10;
+const grid={color:'rgba(148,163,184,0.07)',drawBorder:false};
+const ticks={color:'#64748b'};
+
+// ─── LIQUIDITY PAGE CHARTS ────────────────────────────────────────────────
+new Chart(document.getElementById('cashChart'),{
+  type:'line',
+  data:{labels:months,datasets:[
+    {label:'Cash Balance (₦Bn)',data:cashClose,borderColor:'rgba(245,158,11,0.9)',
+     borderWidth:2,pointRadius:2,fill:true,
+     backgroundColor:(ctx)=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,180);
+       g.addColorStop(0,'rgba(245,158,11,0.2)');g.addColorStop(1,'rgba(245,158,11,0)');return g;}},
+    {label:'Net Op. Cash Flow',data:months.map((_,i)=>+(collections[i]-nBetPaid[i]-opex[i]).toFixed(2)),
+     borderColor:'rgba(16,185,129,0.8)',borderWidth:1.5,pointRadius:2,fill:false,borderDash:[4,3]},
+  ]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{grid,ticks:{...ticks,maxTicksLimit:12}},y:{grid,ticks,title:{display:true,text:'₦Bn',color:'#64748b'}}}}
+});
+
+new Chart(document.getElementById('crChart'),{
+  type:'line',
+  data:{labels:months,datasets:[
+    {label:'Current Ratio',data:currentRatio,borderColor:'rgba(59,130,246,0.9)',
+     borderWidth:2,pointRadius:2,fill:true,
+     backgroundColor:(ctx)=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,170);
+       g.addColorStop(0,'rgba(59,130,246,0.18)');g.addColorStop(1,'rgba(59,130,246,0)');return g;}},
+    {label:'1.20x Target',data:Array(N).fill(1.20),borderColor:'rgba(16,185,129,0.5)',
+     borderWidth:1.5,pointRadius:0,fill:false,borderDash:[5,3]},
+    {label:'0.80x Critical',data:Array(N).fill(0.80),borderColor:'rgba(239,68,68,0.5)',
+     borderWidth:1.5,pointRadius:0,fill:false,borderDash:[3,3]},
+  ]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{grid,ticks:{...ticks,maxTicksLimit:8}},y:{grid,ticks,min:0.3,max:1.8}}}
+});
+
+new Chart(document.getElementById('nbetChart'),{
+  type:'bar',
+  data:{labels:months,datasets:[
+    {label:'NBET Cost',data:nBetCost,backgroundColor:'rgba(239,68,68,0.55)',borderRadius:2,stack:'cost'},
+    {label:'NBET Paid',data:nBetPaid,backgroundColor:'rgba(16,185,129,0.65)',borderRadius:2,stack:'paid'},
+    {label:'Payables Balance',data:nBetPayables,type:'line',borderColor:'rgba(249,115,22,0.9)',
+     borderWidth:2,pointRadius:2,fill:false,yAxisID:'y2'},
+  ]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{
+      x:{grid,ticks:{...ticks,maxTicksLimit:12}},
+      y:{grid,ticks,title:{display:true,text:'₦Bn/month',color:'#64748b'}},
+      y2:{position:'right',grid:{display:false},ticks:{color:'#fdba74'},
+          title:{display:true,text:'Payables (₦Bn)',color:'#fdba74'}}}}
+});
+
+new Chart(document.getElementById('dpoChart'),{
+  type:'bar',
+  data:{labels:months,datasets:[
+    {label:'Days Payable',data:daysPay,
+     backgroundColor:daysPay.map(d=>d>180?'rgba(239,68,68,0.7)':d>90?'rgba(249,115,22,0.65)':'rgba(16,185,129,0.6)'),
+     borderRadius:3},
+    {label:'180-day trigger',data:Array(N).fill(180),type:'line',
+     borderColor:'rgba(239,68,68,0.5)',borderWidth:1.5,pointRadius:0,fill:false,borderDash:[5,3]},
+  ]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{grid,ticks:{...ticks,maxTicksLimit:8}},
+      y:{grid,ticks,title:{display:true,text:'Days',color:'#64748b'}}}}
+});
+
+new Chart(document.getElementById('fcfChart'),{
+  type:'bar',
+  data:{labels:months,datasets:[
+    {label:'Collections (in)',data:collections,backgroundColor:'rgba(16,185,129,0.55)',borderRadius:2,stack:'a'},
+    {label:'NBET Paid (out)',data:nBetPaid.map(v=>-v),backgroundColor:'rgba(239,68,68,0.55)',borderRadius:2,stack:'b'},
+    {label:'Opex (out)',data:opex.map(v=>-v),backgroundColor:'rgba(249,115,22,0.5)',borderRadius:2,stack:'b'},
+    {label:'Capex (out)',data:capex.map(v=>-v),backgroundColor:'rgba(124,58,237,0.45)',borderRadius:2,stack:'b'},
+  ]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{stacked:false,grid,ticks:{...ticks,maxTicksLimit:12}},
+      y:{grid,ticks,title:{display:true,text:'₦Bn',color:'#64748b'}}}}
+});
+
+// ─── REVENUE PAGE CHARTS ──────────────────────────────────────────────────
+new Chart(document.getElementById('billedChart'),{
+  type:'bar',
+  data:{labels:months,datasets:[
+    {label:'Billed Revenue',data:billedRev,backgroundColor:'rgba(37,99,235,0.55)',borderRadius:3},
+    {label:'Collections',data:collections,backgroundColor:'rgba(16,185,129,0.7)',borderRadius:3},
+    {label:'Revenue Gap',data:revenueGap,backgroundColor:'rgba(239,68,68,0.5)',borderRadius:3},
+  ]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{grid,ticks:{...ticks,maxTicksLimit:12}},
+      y:{grid,ticks,title:{display:true,text:'₦Bn',color:'#64748b'}}}}
+});
+
+new Chart(document.getElementById('collRateChart'),{
+  type:'line',
+  data:{labels:months,datasets:[
+    {label:'Collection Rate',data:collRates.map(v=>+(v*100).toFixed(1)),
+     borderColor:'rgba(249,115,22,0.9)',borderWidth:2,pointRadius:2,fill:true,
+     backgroundColor:(ctx)=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,190);
+       g.addColorStop(0,'rgba(249,115,22,0.2)');g.addColorStop(1,'rgba(249,115,22,0)');return g;}},
+    {label:'80% NERC Target',data:Array(N).fill(80),
+     borderColor:'rgba(16,185,129,0.5)',borderWidth:1.5,pointRadius:0,fill:false,borderDash:[5,3]},
+  ]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{grid,ticks:{...ticks,maxTicksLimit:8}},y:{grid,ticks:{...ticks,callback:v=>v+'%'},min:50,max:95}}}
+});
+
+new Chart(document.getElementById('atcChart'),{
+  type:'line',
+  data:{labels:months,datasets:[
+    {label:'AT&C Loss Rate',data:atcLoss.map(v=>+(v*100).toFixed(1)),
+     borderColor:'rgba(239,68,68,0.9)',borderWidth:2,pointRadius:2,fill:true,
+     backgroundColor:(ctx)=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,170);
+       g.addColorStop(0,'rgba(239,68,68,0.2)');g.addColorStop(1,'rgba(239,68,68,0)');return g;}},
+    {label:'30% NERC Target',data:Array(N).fill(30),
+     borderColor:'rgba(16,185,129,0.55)',borderWidth:1.5,pointRadius:0,fill:false,borderDash:[5,3]},
+    {label:'40% Watch Level',data:Array(N).fill(40),
+     borderColor:'rgba(245,158,11,0.4)',borderWidth:1,pointRadius:0,fill:false,borderDash:[3,3]},
+  ]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{grid,ticks:{...ticks,maxTicksLimit:12}},y:{grid,ticks:{...ticks,callback:v=>v+'%'},min:20,max:60}}}
+});
+
+// Revenue gap table
+const gapPeriods=[
+  ['H1 2023',0,5],['H2 2023',6,11],['H1 2024',12,17],['H2 2024',18,23]
+];
+const gapTbl=document.getElementById('gapTable');
+gapTbl.innerHTML=`<thead><tr><th>Period</th><th>Billed</th><th>Collected</th><th>Gap</th><th>Rate</th></tr></thead><tbody>`;
+let gBody='';
+gapPeriods.forEach(([lbl,s,e])=>{
+  const b=+(billedRev.slice(s,e+1).reduce((a,c)=>a+c,0)).toFixed(1);
+  const c=+(collections.slice(s,e+1).reduce((a,c)=>a+c,0)).toFixed(1);
+  const g=+(b-c).toFixed(1);
+  const r=+(c/b*100).toFixed(1);
+  const color=r>=80?'#6ee7b7':r>=70?'#fcd34d':'#fca5a5';
+  gBody+=`<tr><td><b>${lbl}</b></td><td style="font-family:var(--mono)">₦${b}Bn</td><td style="font-family:var(--mono)">₦${c}Bn</td><td style="font-family:var(--mono);color:#fca5a5">₦${g}Bn</td><td style="font-family:var(--mono);color:${color}">${r}%</td></tr>`;
+});
+gapTbl.innerHTML+=gBody+'</tbody>';
+
+new Chart(document.getElementById('unitsChart'),{
+  type:'bar',
+  data:{labels:months,datasets:[
+    {label:'Units Sent Out',data:unitsSent,backgroundColor:'rgba(37,99,235,0.5)',borderRadius:2,stack:'a'},
+    {label:'Units Billed',data:unitsBilled,backgroundColor:'rgba(16,185,129,0.65)',borderRadius:2,stack:'b'},
+    {label:'Units Lost (AT&C)',data:unitsLost,backgroundColor:'rgba(239,68,68,0.5)',borderRadius:2,stack:'c'},
+  ]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{grid,ticks:{...ticks,maxTicksLimit:12}},y:{grid,ticks,title:{display:true,text:'GWh',color:'#64748b'}}}}
+});
+
+new Chart(document.getElementById('fxChart'),{
+  type:'line',
+  data:{labels:months,datasets:[
+    {label:'NGN/USD Rate',data:fxRate,borderColor:'rgba(239,68,68,0.9)',borderWidth:2,pointRadius:2,fill:true,
+     backgroundColor:(ctx)=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,160);
+       g.addColorStop(0,'rgba(239,68,68,0.18)');g.addColorStop(1,'rgba(239,68,68,0)');return g;}},
+    {label:'NBET Cost (₦Bn)',data:nBetCost,type:'bar',backgroundColor:'rgba(249,115,22,0.45)',
+     yAxisID:'y2',borderRadius:2},
+  ]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{
+      x:{grid,ticks:{...ticks,maxTicksLimit:8}},
+      y:{grid,ticks,title:{display:true,text:'₦/USD',color:'#fca5a5'}},
+      y2:{position:'right',grid:{display:false},ticks:{color:'#fdba74'},
+          title:{display:true,text:'Cost (₦Bn)',color:'#fdba74'}}}}
+});
+
+// ─── STRESS PAGE ──────────────────────────────────────────────────────────
+const stressScenarios=[
+  {name:'Base Case',desc:'P50 revenue, no shocks. Historical collection rates and NBET costs.',
+   data:sBase,color:'#93c5fd',shock:'Rev 0% · NBET 0%'},
+  {name:'Scen A: Rev Shock',desc:'Collection rate drops 15pp — tariff hike backlash or metering failure.',
+   data:sA,color:'#fcd34d',shock:'Rev −15% · NBET 0%'},
+  {name:'Scen B: FX Shock',desc:'NGN/USD depreciates 30%, raising NBET cost by ~15% in naira.',
+   data:sB,color:'#fdba74',shock:'Rev 0% · NBET +15%'},
+  {name:'Scen C: Cost+',desc:'NBET bulk power cost increases 20% — generation cost pass-through.',
+   data:sC,color:'#c4b5fd',shock:'Rev 0% · NBET +20%'},
+  {name:'Scen D: Combined',desc:'Revenue −15%, FX −30%, NBET cost +20% simultaneously.',
+   data:sD,color:'#fca5a5',shock:'Rev −15% · NBET +35%'},
+];
+
+const stressDiv=document.getElementById('stressCards');
+stressScenarios.forEach((s,idx)=>{
+  const avgCR=(s.data.cr.reduce((a,b)=>a+b,0)/N).toFixed(2);
+  const minCR=Math.min(...s.data.cr).toFixed(2);
+  const critMos=s.data.cr.filter(r=>r<0.5).length;
+  const warnMos=s.data.cr.filter(r=>r>=0.5&&r<0.8).length;
+  const pass=parseFloat(minCR)>=0.8;
+  const bg=pass?'rgba(16,185,129,.12)':parseFloat(minCR)>=0.5?'rgba(245,158,11,.1)':'rgba(239,68,68,.1)';
+  const border=pass?'rgba(16,185,129,.3)':parseFloat(minCR)>=0.5?'rgba(245,158,11,.3)':'rgba(239,68,68,.3)';
+  stressDiv.innerHTML+=`<div class="sc-card" style="background:${bg};border-color:${border};animation-delay:${idx*.07}s">
+    <div class="sc-name" style="color:${s.color}">${s.name}</div>
+    <div class="sc-desc">${s.desc}</div>
+    <div class="sc-val" style="color:${s.color}">${minCR}x</div>
+    <div class="sc-label">Min current ratio (24mo)</div>
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+      <div style="font-family:var(--mono);font-size:10px;color:var(--muted)">Avg CR: <b style="color:${s.color}">${avgCR}x</b></div>
+      <div style="font-family:var(--mono);font-size:10px;color:var(--muted)">Critical mo: <b style="color:#fca5a5">${critMos}</b></div>
+    </div>
+    <div class="sc-badge" style="background:${bg};color:${s.color};border:1px solid ${border}">${s.shock}</div>
+  </div>`;
+});
+
+new Chart(document.getElementById('stressCollChart'),{
+  type:'line',
+  data:{labels:months,datasets:stressScenarios.map(s=>({
+    label:s.name,data:s.data.coll,borderColor:s.color.replace(')',' / 0.85)').replace('#','rgba(').replace('rgb','rgba'),
+    borderWidth:s.name==='Scen D: Combined'?2.5:1.5,
+    pointRadius:s.name==='Scen D: Combined'?2:0,fill:false,
+  }))},
+  options:{responsive:true,animation:{duration:1000},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{grid,ticks:{...ticks,maxTicksLimit:12}},y:{grid,ticks,title:{display:true,text:'₦Bn',color:'#64748b'}}}}
+});
+
+// Stress current ratio
+const stressColors=['#93c5fd','#fcd34d','#fdba74','#c4b5fd','#fca5a5'];
+new Chart(document.getElementById('stressCrChart'),{
+  type:'line',
+  data:{labels:months,datasets:[
+    ...stressScenarios.map((s,i)=>({
+      label:s.name,data:s.data.cr,borderColor:stressColors[i],
+      borderWidth:i===4?2.5:1.5,pointRadius:i===4?2:0,fill:false,
+    })),
+    {label:'0.80x Critical',data:Array(N).fill(0.80),
+     borderColor:'rgba(239,68,68,0.4)',borderWidth:1.5,pointRadius:0,fill:false,borderDash:[5,3]},
+  ]},
+  options:{responsive:true,animation:{duration:1000},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{grid,ticks:{...ticks,maxTicksLimit:12}},y:{grid,ticks,min:0.1,max:1.8}}}
+});
+
+// Liquidity flag chart
+const flagData=stressScenarios.map(s=>({
+  ok:s.data.cr.filter(r=>r>=0.8).length,
+  warn:s.data.cr.filter(r=>r>=0.5&&r<0.8).length,
+  crit:s.data.cr.filter(r=>r<0.5).length,
+}));
+new Chart(document.getElementById('flagChart'),{
+  type:'bar',
+  data:{labels:stressScenarios.map(s=>s.name),datasets:[
+    {label:'OK (≥0.8)',data:flagData.map(f=>f.ok),backgroundColor:'rgba(16,185,129,0.65)',borderRadius:3},
+    {label:'Warning (0.5–0.8)',data:flagData.map(f=>f.warn),backgroundColor:'rgba(245,158,11,0.65)',borderRadius:3},
+    {label:'Critical (<0.5)',data:flagData.map(f=>f.crit),backgroundColor:'rgba(239,68,68,0.65)',borderRadius:3},
+  ]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{stacked:true,grid,ticks:{color:'#64748b',font:{size:9}}},
+      y:{stacked:true,grid,ticks,max:24,title:{display:true,text:'Months',color:'#64748b'}}}}
+});
+
+new Chart(document.getElementById('stressCashChart'),{
+  type:'line',
+  data:{labels:months,datasets:stressScenarios.map((s,i)=>({
+    label:s.name,data:s.data.ca,borderColor:stressColors[i],
+    borderWidth:i===4?2.5:1.5,pointRadius:i===4?2:0,fill:i===0,
+    backgroundColor:i===0?(ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,120);
+      g.addColorStop(0,'rgba(147,197,253,0.15)');g.addColorStop(1,'rgba(147,197,253,0)');return g;}):undefined,
+  }))},
+  options:{responsive:true,animation:{duration:1000},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{grid,ticks:{...ticks,maxTicksLimit:12}},
+      y:{grid,ticks,title:{display:true,text:'₦Bn',color:'#64748b'}}}}
+});
+
+// ─── NERC PAGE ────────────────────────────────────────────────────────────
+// Score gauge
+const nercCtx=document.getElementById('nercGauge').getContext('2d');
+const scoreColor=nercScore>=80?'#10b981':nercScore>=60?'#f59e0b':'#ef4444';
+document.getElementById('nercScoreVal').textContent=nercScore;
+document.getElementById('nercScoreVal').style.color=scoreColor;
+const bandText=nercScore>=80?'GREEN — Strong performer':nercScore>=60?'AMBER — Improvement required':'RED — Regulatory risk';
+const bandBg=nercScore>=80?'rgba(16,185,129,.15)':nercScore>=60?'rgba(245,158,11,.15)':'rgba(239,68,68,.15)';
+const el=document.getElementById('nercBand');
+el.textContent=bandText;el.style.background=bandBg;el.style.color=scoreColor;
+
+// Breach counts
+const collBreach=collRates.filter(r=>r<0.80).length;
+const atcBreach=atcLoss.filter(r=>r>0.30).length;
+const dpoBreach=daysPay.filter(d=>d>180).length;
+document.getElementById('collBreachVal').textContent=`${collBreach} / 24`;
+document.getElementById('atcBreachVal').textContent=`${atcBreach} / 24`;
+document.getElementById('dpoBreachVal').textContent=`${dpoBreach} / 24`;
+
+// NERC KPI table
+const avg23=(arr,s=0,e=11)=>arr.slice(s,e+1).reduce((a,b)=>a+b,0)/(e-s+1);
+const avg24=(arr)=>avg23(arr,12,23);
+const nercKpis=[
+  {kpi:'AT&C Loss Rate (avg)',tgt:'≤30%',v23:avg23(atcLoss),v24:avg24(atcLoss),
+   fmtFn:v=>(v*100).toFixed(1)+'%',met:v=>v<=0.30,improveFn:(a,b)=>b<a,goal:0.30,pctFn:(v,g)=>1-(v-g)/g},
+  {kpi:'Collection Efficiency (avg)',tgt:'≥80%',v23:avg23(collRates),v24:avg24(collRates),
+   fmtFn:v=>(v*100).toFixed(1)+'%',met:v=>v>=0.80,improveFn:(a,b)=>b>a,goal:0.80,pctFn:(v,g)=>v/g},
+  {kpi:'NBET Days Payable (avg)',tgt:'≤180d',v23:avg23(daysPay),v24:avg24(daysPay),
+   fmtFn:v=>Math.round(v)+' days',met:v=>v<=180,improveFn:(a,b)=>b<a,goal:180,pctFn:(v,g)=>1-(v-g)/g},
+  {kpi:'Current Ratio (avg)',tgt:'≥1.20',v23:avg23(currentRatio),v24:avg24(currentRatio),
+   fmtFn:v=>v.toFixed(3)+'x',met:v=>v>=1.20,improveFn:(a,b)=>b>a,goal:1.20,pctFn:(v,g)=>v/g},
+  {kpi:'Metering Rate',tgt:'≥65%',v23:0.58,v24:0.63,
+   fmtFn:v=>(v*100).toFixed(0)+'%',met:v=>v>=0.65,improveFn:(a,b)=>b>a,goal:0.65,pctFn:(v,g)=>v/g},
+  {kpi:'Hours of Supply/day',tgt:'≥12 hrs',v23:9.2,v24:10.1,
+   fmtFn:v=>v.toFixed(1)+' hrs',met:v=>v>=12,improveFn:(a,b)=>b>a,goal:12,pctFn:(v,g)=>v/g},
+  {kpi:'Complaints Resolution',tgt:'≥85%',v23:0.72,v24:0.76,
+   fmtFn:v=>(v*100).toFixed(0)+'%',met:v=>v>=0.85,improveFn:(a,b)=>b>a,goal:0.85,pctFn:(v,g)=>v/g},
+  {kpi:'Billed/Sent-Out Ratio',tgt:'≥65%',v23:1-avg23(atcLoss),v24:1-avg24(atcLoss),
+   fmtFn:v=>(v*100).toFixed(1)+'%',met:v=>v>=0.65,improveFn:(a,b)=>b>a,goal:0.65,pctFn:(v,g)=>v/g},
+];
+
+const nercBody=document.getElementById('nercKpiBody');
+nercKpis.forEach(k=>{
+  const met24=k.met(k.v24);
+  const improving=k.improveFn(k.v23,k.v24);
+  const pct=Math.min(1,Math.max(0,k.pctFn(k.v24,k.goal)));
+  const barColor=met24?'#10b981':pct>0.8?'#f59e0b':'#ef4444';
+  const statusBg=met24?'rgba(16,185,129,.15)':'rgba(239,68,68,.15)';
+  const statusFg=met24?'#6ee7b7':'#fca5a5';
+  nercBody.innerHTML+=`<tr>
+    <td style="font-weight:500">${k.kpi}</td>
+    <td style="font-family:var(--mono);text-align:center;font-weight:600">${k.tgt}</td>
+    <td style="font-family:var(--mono);text-align:center">${k.fmtFn(k.v23)}</td>
+    <td style="font-family:var(--mono);text-align:center;font-weight:600">${k.fmtFn(k.v24)}</td>
+    <td class="kpi-bar-cell"><div class="kpi-bar-wrap"><div class="kpi-bar-fill" style="width:${(pct*100).toFixed(0)}%;background:${barColor}"></div></div></td>
+    <td><span style="background:${statusBg};color:${statusFg};padding:2px 7px;border-radius:3px;font-size:10px;font-weight:600;font-family:var(--mono)">${met24?'✓ Met':'✗ Missed'}</span></td>
+    <td style="font-family:var(--mono);font-size:11px;color:${improving?'#6ee7b7':'#fca5a5'}">${improving?'▲ Improving':'▼ Deteriorating'}</td>
+  </tr>`;
+});
+
+// NERC charts
+new Chart(document.getElementById('nercAtcChart'),{
+  type:'line',
+  data:{labels:months,datasets:[
+    {label:'AT&C Loss Rate',data:atcLoss.map(v=>+(v*100).toFixed(1)),
+     borderColor:'rgba(239,68,68,0.9)',borderWidth:2,pointRadius:2,fill:true,
+     backgroundColor:(ctx)=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,170);
+       g.addColorStop(0,'rgba(239,68,68,0.2)');g.addColorStop(1,'rgba(239,68,68,0)');return g;}},
+    {label:'30% NERC Target',data:Array(N).fill(30),
+     borderColor:'rgba(16,185,129,0.55)',borderWidth:2,pointRadius:0,fill:false,borderDash:[5,3]},
+  ]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{grid,ticks:{...ticks,maxTicksLimit:12}},y:{grid,ticks:{...ticks,callback:v=>v+'%'},min:20,max:60}}}
+});
+
+new Chart(document.getElementById('nercDpoChart'),{
+  type:'bar',
+  data:{labels:months,datasets:[
+    {label:'Days Payable NBET',data:daysPay,
+     backgroundColor:daysPay.map(d=>d>180?'rgba(239,68,68,0.7)':d>90?'rgba(249,115,22,0.6)':'rgba(16,185,129,0.6)'),
+     borderRadius:3},
+    {label:'180-day trigger',data:Array(N).fill(180),type:'line',
+     borderColor:'rgba(239,68,68,0.55)',borderWidth:2,pointRadius:0,fill:false,borderDash:[5,3]},
+  ]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{grid,ticks:{...ticks,maxTicksLimit:8}},y:{grid,ticks}}}
+});
+
+new Chart(document.getElementById('nercCollChart'),{
+  type:'bar',
+  data:{labels:months,datasets:[
+    {label:'Collection Rate',data:collRates.map(v=>+(v*100).toFixed(1)),
+     backgroundColor:collRates.map(v=>v>=0.80?'rgba(16,185,129,0.65)':v>=0.70?'rgba(245,158,11,0.65)':'rgba(239,68,68,0.65)'),
+     borderRadius:3},
+    {label:'80% NERC Target',data:Array(N).fill(80),type:'line',
+     borderColor:'rgba(16,185,129,0.5)',borderWidth:2,pointRadius:0,fill:false,borderDash:[5,3]},
+  ]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{grid,ticks:{...ticks,maxTicksLimit:12}},
+      y:{grid,ticks:{...ticks,callback:v=>v+'%'},min:50,max:95}}}
+});
+
+// ─── NAVIGATION ───────────────────────────────────────────────────────────
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  const map={liquidity:'Liquidity',revenue:'Revenue Risk',stress:'Stress Scenarios',nerc:'NERC Compliance'};
+  document.querySelectorAll('.nav-tab').forEach(t=>{if(t.textContent.trim()===map[id])t.classList.add('active');});
+}
+</script>
+</body>
+</html>
